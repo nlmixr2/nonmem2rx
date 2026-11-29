@@ -1,5 +1,6 @@
 test_that("plot tests", {
   skip_on_cran()
+  skip_if_not_installed("vdiffr")
   mod <- suppressMessages(suppressWarnings(nonmem2rx(system.file("mods/cpt/runODE032.ctl", package="nonmem2rx"), lst=".res", save=FALSE)))
 
   expect_error(autoplot(mod), NA)
@@ -49,6 +50,7 @@ test_that("plot tests", {
 
 test_that("multiple endpoint plots (#171)", {
   skip_on_cran()
+  skip_if_not_installed("vdiffr")
   mod <- suppressMessages(suppressWarnings(nonmem2rx(system.file("mods/cpt/runODE032.ctl", package="nonmem2rx"), lst=".res", save=FALSE)))
   mod <- rxode2::rxUiDecompress(mod)
   # the endpoint does not change the model; this only exercises the
