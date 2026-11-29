@@ -34,6 +34,8 @@ int eBufFree=0;
 int eBufLast=0;
 int syntaxErrorExtra = 0;
 int isEsc=0;
+// Source line the current syntax-error report has reached; 0 means no report
+// yet, so the next error prints the header.  Every trans_*() parse resets it.
 int lastSyntaxErrorLine=0;
 extern const char *lastStr;
 extern int lastStrLoc;
@@ -321,6 +323,7 @@ void trans_abbrec(const char* parse){
   eBuf = gBuf;
   errP = curP;
   eBufLast = 0;
+  lastSyntaxErrorLine = 0;
   gBufFree=0;
   /* TODO(long-term): switch to udparse() once dparser-R ships that symbol
    * to CRAN.  udparse() accepts an unsigned int for buf_len, eliminating

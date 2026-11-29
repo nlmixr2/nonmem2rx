@@ -27,6 +27,12 @@
   package now builds with `-DRXODE2_SBUF_FORMAT`, so an rxode2 that offers
   those checks applies them to its calls.
 
+* Every syntax-error report now starts with its header (such as `$PK
+  record syntax error:`) and shows the record's lines before the error.
+  The line counter behind them was not reset between parses, so after the
+  first syntax error in a session the header was missing and earlier lines
+  could be left out.
+
 # nonmem2rx 0.1.12
 
 * IPRED validation now drops subjects without ETAs (like dose-only

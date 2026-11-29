@@ -157,6 +157,7 @@ void trans_lst(const char* parse){
 
   eBuf = gBuf;
   eBufLast = 0;
+  lastSyntaxErrorLine = 0;
   errP = curP;
 
   /* TODO(long-term): switch to udparse() once dparser-R ships that symbol

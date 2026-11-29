@@ -237,6 +237,7 @@ void trans_sub(const char* parse){
 
   eBuf = gBuf;
   eBufLast = 0;
+  lastSyntaxErrorLine = 0;
   errP = curP;
   /* TODO(long-term): switch to udparse() once dparser-R ships that symbol
    * to CRAN.  udparse() accepts an unsigned int for buf_len, eliminating
