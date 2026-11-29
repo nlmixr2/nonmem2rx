@@ -38,6 +38,11 @@
   raising its own message, which stayed set until the next parse raised it,
   even for a record with no errors.
 
+* The R error for a syntax error now includes the source line and caret of
+  the first error, followed by "more errors could be listed above".  Before,
+  it held only "<record> syntax error:", because the header written to the
+  message first kept the highlight out.
+
 # nonmem2rx 0.1.12
 
 * IPRED validation now drops subjects without ETAs (like dose-only
