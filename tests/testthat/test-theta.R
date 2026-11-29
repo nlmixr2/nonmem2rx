@@ -115,3 +115,28 @@ test_that("test thetas", {
   expect_error(.t("garbage"))
 
 })
+
+## Runs one $THETA parse with fresh state; returns its error, or NULL.
+.thetaParse <- function(txt) {
+  .Call(`_nonmem2rx_setRecord`, "$THETA")
+  .clearNonmem2rx()
+  .Call(`_nonmem2rx_thetanum_reset`)
+  tryCatch({
+    utils::capture.output(.Call(`_nonmem2rx_trans_theta`, txt, 1L))
+    NULL
+  }, error = function(e) e)
+}
+
+test_that("a $THETA after one stopped inside NAMES() counts no names", {
+  ## under warn = 2 the "Label ignored" warning stops the walk with the
+  ## NAMES() count still set; the next $THETA, without NAMES(), must start
+  ## from no count
+  withr::with_options(list(warn = 2), {
+    .err <- .thetaParse("NAMES(CL, V) CL=1 2")
+  })
+  expect_s3_class(.err, "error")
+  expect_match(conditionMessage(.err), "Label 'CL' ignored", fixed = TRUE)
+  expect_null(.thetaParse("3"))
+  expect_equal(.nonmem2rx$ini, "theta1 <- 3")
+  .clearNonmem2rx()
+})

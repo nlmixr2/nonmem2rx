@@ -59,6 +59,11 @@
   its caret.  The report wrote the line's terminating NUL instead, which cut
   the caret from the report and from the error message.
 
+* A `$THETA` record without `NAMES()` no longer fails with "the NAMES()
+  statement named more parameters than present" after a `$THETA` with
+  `NAMES()` stopped in an error, such as its label warning under
+  `options(warn = 2)`.
+
 # nonmem2rx 0.1.12
 
 * IPRED validation now drops subjects without ETAs (like dose-only
