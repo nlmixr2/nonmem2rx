@@ -82,9 +82,10 @@ test_that("a failed parse prints the header and earlier lines again", {
 })
 
 test_that("the error message carries the first syntax error's highlight", {
-  ## printErrorInfo() writes the header to firstErr before the highlight is
-  ## appended, so whether this is the first error is decided before that
+  ## both errors are reported, and the message carries only the first one's
+  ## highlight
   .rep <- .pkReport("CL = THETA(1)\n) V = 1\n) KA = 3")
+  expect_identical(sum(trimws(.rep$out) == "^"), 2L)
   expect_identical(conditionMessage(.rep$err), paste0(
     "$PK syntax error:\n",
     "\n:002: ) V = 1\n      ^\n",
