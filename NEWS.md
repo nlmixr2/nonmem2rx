@@ -33,6 +33,11 @@
   first syntax error in a session the header was missing and earlier lines
   could be left out.
 
+* After a syntax error in `.lst` output, the next record no longer fails
+  with that error's message.  The `.lst` parse stopped in an R error before
+  raising its own message, which stayed set until the next parse raised it,
+  even for a record with no errors.
+
 # nonmem2rx 0.1.12
 
 * IPRED validation now drops subjects without ETAs (like dose-only

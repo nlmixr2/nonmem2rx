@@ -342,6 +342,7 @@ void trans_theta(const char* parse){
   eBuf = gBuf;
   eBufLast = 0;
   lastSyntaxErrorLine = 0;
+  sClear(&firstErr);
   errP = curP;
 
   /* TODO(long-term): switch to udparse() once dparser-R ships that symbol

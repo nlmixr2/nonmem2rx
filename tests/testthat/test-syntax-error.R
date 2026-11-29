@@ -1,20 +1,35 @@
 ## Runs one parse with fresh R-side state; returns what it printed and the
-## error it raised.
+## error it raised (NULL when it raised none).
 .syntaxErrorReport <- function(record, entry, args) {
   .clearNonmem2rx()
   .Call(`_nonmem2rx_setRecord`, record)
   .out <- utils::capture.output(
-    .err <- tryCatch(do.call(.Call, c(list(get(entry)), args)),
+    .res <- tryCatch(do.call(.Call, c(list(get(entry)), args)),
                      error = function(e) e),
     type = "output"
   )
   .clearNonmem2rx()
-  list(out = .out, err = .err)
+  list(out = .out, err = if (inherits(.res, "error")) .res)
 }
 
 .pkReport <- function(code) {
   .syntaxErrorReport("$PK", "_nonmem2rx_trans_abbrev",
                      list(code, "$PK", 0L, 0L))
+}
+
+## A failed .lst parse stops in an R error from pushList() before
+## finalizeSyntaxError() raises its message, so it leaves the report state
+## (lastSyntaxErrorLine, firstErr) set.
+.lstFailure <- function() {
+  .syntaxErrorReport("NONMEM output (.lst)", "_nonmem2rx_trans_lst",
+                     list("+", TRUE))
+}
+
+## The registered trans_*() entry points, one per grammar.
+.transEntries <- function() {
+  grep("^_nonmem2rx_trans_",
+       names(getDLLRegisteredRoutines("nonmem2rx")$.Call),
+       value = TRUE)
 }
 
 ## Each pinned error is the first token on its line.  dparser 1.3.1-15
@@ -56,10 +71,9 @@ test_that("a failed parse prints the header and earlier lines again", {
   expect_identical(.second$out, .first$out)
 })
 
-test_that("every grammar's parse starts its own report", {
-  ## one failing parse per registered trans_*() entry point, each after a
-  ## report that reached line 3, so a missing reset in any of them drops the
-  ## header
+test_that("every grammar's failed parse prints its own header", {
+  ## one failing parse per entry point, each after a report that reached
+  ## line 3, so a missing reset in any of them drops the header
   .cases <- list(
     list("$THETA", "_nonmem2rx_trans_theta", list(") 1", 0L)),
     list("$OMEGA", "_nonmem2rx_trans_omega", list(") 0.1", "eta", 0L)),
@@ -70,14 +84,10 @@ test_that("every grammar's parse starts its own report", {
     list("$DATA", "_nonmem2rx_trans_data", list("data.csv IGNORE=((")),
     list("$ABBR", "_nonmem2rx_trans_abbrec", list(") REPLACE")),
     list("$PK", "_nonmem2rx_trans_abbrev", list(") CL = 1", "$PK", 0L, 0L)),
-    ## .lst names its own record, and its failed parse ends in an R error
-    ## before finalizeSyntaxError(), so it runs last
+    ## .lst names its own record
     list("NONMEM output (.lst)", "_nonmem2rx_trans_lst", list("+", TRUE))
   )
-  .entries <- grep("^_nonmem2rx_trans_",
-                   names(getDLLRegisteredRoutines("nonmem2rx")$.Call),
-                   value = TRUE)
-  expect_setequal(vapply(.cases, `[[`, character(1), 2L), .entries)
+  expect_setequal(vapply(.cases, `[[`, character(1), 2L), .transEntries())
   for (.case in .cases) {
     .pkReport("CL = THETA(1)\nV = THETA(2)\n) KA = 3")
     .rep <- do.call(.syntaxErrorReport, .case)
@@ -87,7 +97,29 @@ test_that("every grammar's parse starts its own report", {
       info = .case[[2]]
     )
   }
-  ## the .lst parse leaves its message in firstErr, and the next parse raises
-  ## it; take that here so later tests start clean
-  .pkReport("CL = 1")
+})
+
+test_that("a good parse after a failed .lst parse raises nothing", {
+  ## one minimal record per entry point; firstErr still held the .lst
+  ## message, so the next parse raised it even when it had no error
+  .cases <- list(
+    list("$THETA", "_nonmem2rx_trans_theta", list("1", 0L)),
+    list("$OMEGA", "_nonmem2rx_trans_omega", list("0.1", "eta", 0L)),
+    list("$MODEL", "_nonmem2rx_trans_model", list("COMP=(CENTRAL)")),
+    list("$INPUT", "_nonmem2rx_trans_input", list("ID TIME DV")),
+    list("$TABLE", "_nonmem2rx_trans_tab", list("ID TIME")),
+    list("$SUBROUTINES", "_nonmem2rx_trans_sub", list("ADVAN2 TRANS2")),
+    list("$DATA", "_nonmem2rx_trans_data", list("data.csv")),
+    list("$ABBR", "_nonmem2rx_trans_abbrec", list("")),
+    list("$PK", "_nonmem2rx_trans_abbrev", list("CL = 1", "$PK", 0L, 0L)),
+    list("NONMEM output (.lst)", "_nonmem2rx_trans_lst",
+         list("+     3.0000E+00  4.0000E+00", TRUE))
+  )
+  expect_setequal(vapply(.cases, `[[`, character(1), 2L), .transEntries())
+  for (.case in .cases) {
+    expect_s3_class(.lstFailure()$err, "error")
+    .rep <- do.call(.syntaxErrorReport, .case)
+    expect_null(.rep$err, info = .case[[2]])
+    expect_identical(.rep$out, character(0), info = .case[[2]])
+  }
 })
