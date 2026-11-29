@@ -183,6 +183,8 @@ void trans_lst(const char* parse){
 void nonmem2rxSetRecord(const char *rec);
 SEXP _nonmem2rx_trans_lst(SEXP in, SEXP cov) {
   nonmem2rxSetRecord("NONMEM output (.lst)");
+  // only pushList() resets lstType, and a failed parse never reaches it
+  lstType = 0;
   if (INTEGER(cov)[0]) {
     lstType = 5;
   }

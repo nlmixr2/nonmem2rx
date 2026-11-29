@@ -23,6 +23,17 @@
                      list("+", TRUE))
 }
 
+## Parses .lst text with nmlst()'s state reset and one theta named, so that
+## a one-value covariance block would fit; returns the covariance stored.
+.lstCov <- function(txt, cov) {
+  .resetLst(FALSE)
+  .nmlst$theta <- c(theta1 = 1)
+  utils::capture.output(
+    tryCatch(.Call(`_nonmem2rx_trans_lst`, txt, cov), error = function(e) NULL)
+  )
+  .nmlst$cov
+}
+
 ## The registered trans_*() entry points, one per grammar.
 .transEntries <- function() {
   grep("^_nonmem2rx_trans_",
@@ -243,4 +254,14 @@ test_that("a translation error report lists the whole record", {
     ":003: KA = 3",
     strrep("=", 80)
   ))
+})
+
+test_that("a .lst parse after a failed covariance parse reads no covariance", {
+  ## every parse starts reading no block (lstType 0, or the covariance with
+  ## cov = TRUE), so a bare value with no section line is not stored as a
+  ## covariance matrix, even after a failed cov = TRUE parse
+  expect_null(.lstCov("1.0000E+00", FALSE))
+  expect_null(.lstCov("+", TRUE))
+  expect_null(.lstCov("1.0000E+00", FALSE))
+  .resetLst(FALSE)
 })
