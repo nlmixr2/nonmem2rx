@@ -38,7 +38,6 @@ int lastSyntaxErrorLine=0;
 extern const char *lastStr;
 extern int lastStrLoc;
 
-int _rxode2_reallyHasAfter = 0;
 int rx_suppress_syntax_info = 0;
 const char *record;
 // The record name must outlive parseFree(0), which frees the
