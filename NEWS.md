@@ -64,6 +64,9 @@
   `NAMES()` stopped in an error, such as its label warning under
   `options(warn = 2)`.
 
+* The header of a translation error's report, such as `$PK record syntax
+  error:`, no longer repeats the word "error".
+
 # nonmem2rx 0.1.12
 
 * IPRED validation now drops subjects without ETAs (like dose-only

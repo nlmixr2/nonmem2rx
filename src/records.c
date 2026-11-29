@@ -19,6 +19,9 @@ dparserPtrIni
 
 sbuf curLine;
 
+// Source position of the last rc_dup_str() copy, from which updateSyntaxCol()
+// places a translation error.  Every trans_*() parse clears it, so it never
+// points into an earlier parse's text.
 const char *lastStr;
 int lastStrLoc=0;
 vLines _dupStrs;

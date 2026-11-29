@@ -328,6 +328,7 @@ void trans_abbrec(const char* parse){
   eBufLast = 0;
   lastSyntaxErrorLine = 0;
   sClear(&firstErr);
+  lastStr = NULL;
   gBufFree=0;
   /* TODO(long-term): switch to udparse() once dparser-R ships that symbol
    * to CRAN.  udparse() accepts an unsigned int for buf_len, eliminating
