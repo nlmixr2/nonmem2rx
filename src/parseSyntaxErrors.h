@@ -18,6 +18,9 @@
 #define isEsc nonmem2rx_isEsc
 #define syntaxErrorExtra nonmem2rx_syntaxErrorExtra
 
+/* The returned buffer comes from R_alloc(), so R reclaims it when the
+   enclosing .Call() returns, also when an Rf_error() longjmp (e.g. an sbuf
+   overflow while highlighting a huge line) skips the caller's cleanup. */
 static inline char *getLine (char *src, int line, int *lloc) {
   int cur = 1, col=0, i;
   for(i = 0; src[i] != '\0' && cur != line; i++){
@@ -25,7 +28,7 @@ static inline char *getLine (char *src, int line, int *lloc) {
   }
   for(col = 0; src[i + col] != '\n' && src[i + col] != '\0'; col++);
   *lloc=i+col;
-  char *buf = R_Calloc(col + 1, char);
+  char *buf = R_alloc(col + 1, sizeof(char));
   memcpy(buf, src + i, col);
   buf[col] = '\0';
   return buf;
@@ -87,9 +90,12 @@ static inline void printSyntaxErrorHeader(void) {
 static inline void printPriorLines(Parser *p) {
   char *buf;
   for (; lastSyntaxErrorLine < p->user.loc.line; lastSyntaxErrorLine++){
+    /* release each line as it is printed rather than when the .Call()
+       returns */
+    const void *vmax = vmaxget();
     buf = getLine(eBuf, lastSyntaxErrorLine, &eBufLast);
     Rprintf("\n:%03d: %s", lastSyntaxErrorLine, buf);
-    R_Free(buf);
+    vmaxset(vmax);
   }
   if (lastSyntaxErrorLine < p->user.loc.line){
     Rprintf("\n");
@@ -127,6 +133,9 @@ static inline void printErrorInfo(Parser *p, char *err, int printLine) {
 }
 
 static inline void printErrorLineHighlightPoint(Parser *p) {
+  /* dparser may report many errors in one parse; release this line when
+     done */
+  const void *vmax = vmaxget();
   char *buf = getLine(eBuf, p->user.loc.line, &eBufLast);
   sAppend(&sbErr1, "      ");
   int i, len = strlen(buf);
@@ -146,7 +155,7 @@ static inline void printErrorLineHighlightPoint(Parser *p) {
     sAppend(&sbErr1, "%c", buf[i]);
   }
   sAppend(&sbErr1, "\n      ");
-  R_Free(buf);
+  vmaxset(vmax);
   for (int i = 0; i < p->user.loc.col && i < len - 1; i++){
     sAppendN(&sbErr1, " ", 1);
   }
@@ -244,12 +253,15 @@ static inline void printErrorLineHighlight2(Parser *p, int len) {
 }
 
 static inline void printErrorLineHiglightRegion(Parser *p) {
+  /* dparser may report many errors in one parse; release this line when
+     done */
+  const void *vmax = vmaxget();
   char *buf = getLine(eBuf, p->user.loc.line, &eBufLast);
   printLineNumberAlone(p);
   int len= strlen(buf);
   printErrorLineHighlight1(p, buf, len);
   printErrorLineHighlight2(p, len);
-  R_Free(buf);
+  vmaxset(vmax);
   passErrorLine(p);
 }
 
