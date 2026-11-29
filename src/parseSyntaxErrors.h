@@ -10,6 +10,7 @@
 #define printErrorLineHighlight2 nonmem2rx_printErrorLineHighlight2
 #define printErrorLineHiglightRegion nonmem2rx_printErrorLineHiglightRegion
 #define updateSyntaxCol nonmem2rx_updateSyntaxCol
+#define passErrorLine nonmem2rx_passErrorLine
 #define record nonmem2rx_record
 
 #define rx_suppress_syntax_info nonmem2rx_suppress_syntax_info
@@ -96,6 +97,14 @@ static inline void printPriorLines(Parser *p) {
   }
 }
 
+/* The report has shown the error's line, so the lines it prints next, before
+   a later error or after the last one, start below it */
+static inline void passErrorLine(Parser *p) {
+  if (lastSyntaxErrorLine <= p->user.loc.line) {
+    lastSyntaxErrorLine = p->user.loc.line + 1;
+  }
+}
+
 static inline void printErrorInfo(Parser *p, char *err, int printLine) {
   if (printLine) {
     if (isEsc) {
@@ -121,24 +130,25 @@ static inline void printErrorLineHighlightPoint(Parser *p) {
   char *buf = getLine(eBuf, p->user.loc.line, &eBufLast);
   sAppend(&sbErr1, "      ");
   int i, len = strlen(buf);
-  for (i = 0; i < p->user.loc.col; i++){
+  for (i = 0; i < p->user.loc.col && i < len - 1; i++){
     sAppend(&sbErr1, "%c", buf[i]);
-    if (i == len-2) { i++; break;}
   }
-  if (isEsc) {
-    sAppend(&sbErr1, "\033[35m\033[1m%c\033[0m", buf[i++]);
-  }
-  else {
-    sAppend(&sbErr1, "%c", buf[i++]);
+  /* never emit the line's terminating NUL: it would cut sbErr1 short */
+  if (i < len) {
+    if (isEsc) {
+      sAppend(&sbErr1, "\033[35m\033[1m%c\033[0m", buf[i++]);
+    }
+    else {
+      sAppend(&sbErr1, "%c", buf[i++]);
+    }
   }
   for (; i < len; i++){
     sAppend(&sbErr1, "%c", buf[i]);
   }
   sAppend(&sbErr1, "\n      ");
   R_Free(buf);
-  for (int i = 0; i < p->user.loc.col; i++){
+  for (int i = 0; i < p->user.loc.col && i < len - 1; i++){
     sAppendN(&sbErr1, " ", 1);
-    if (i == len-2) { i++; break;}
   }
   if (isEsc) {
     sAppend(&sbErr1, "\033[35m\033[1m^\033[0m");
@@ -162,6 +172,7 @@ static inline void trans_syntax_error_report_fn(char *err) {
     sClear(&sbErr1);
     sClear(&sbErr2);
     printErrorLineHighlightPoint(p);
+    passErrorLine(p);
     printErrorInfo(p, err, 1);
     Rprintf("%s", sbErr1.s);
   }
@@ -184,21 +195,23 @@ static inline void printLineNumberAlone(Parser *p) {
 
 static inline void printErrorLineHighlight1(Parser *p, char *buf, int len) {
   int i;
-  for (i = 0; i < p->user.loc.col; i++){
+  for (i = 0; i < p->user.loc.col && i < len - 1; i++){
     sAppend(&sbErr1, "%c", buf[i]);
     if (firstErr.s[0] == 0) {
       sAppend(&sbErr2, "%c", buf[i]);
     }
-    if (i == len-2) { i++; break;}
   }
-  if (isEsc) {
-    sAppend(&sbErr1, "\033[35m\033[1m%c\033[0m", buf[i++]);
-  }
-  else {
-    sAppend(&sbErr1, "%c", buf[i++]);
-  }
-  if (firstErr.s[0] == 0) {
-    sAppend(&sbErr2, "%c", buf[i-1]);
+  /* never emit the line's terminating NUL: it would cut sbErr1/sbErr2 short */
+  if (i < len) {
+    if (isEsc) {
+      sAppend(&sbErr1, "\033[35m\033[1m%c\033[0m", buf[i++]);
+    }
+    else {
+      sAppend(&sbErr1, "%c", buf[i++]);
+    }
+    if (firstErr.s[0] == 0) {
+      sAppend(&sbErr2, "%c", buf[i-1]);
+    }
   }
   for (; i < len; i++){
     sAppend(&sbErr1, "%c", buf[i]);
@@ -213,12 +226,11 @@ static inline void printErrorLineHighlight2(Parser *p, int len) {
   if (firstErr.s[0] == 0) {
     sAppendN(&sbErr2, "\n      ", 7);
   }
-  for (int i = 0; i < p->user.loc.col; i++){
+  for (int i = 0; i < p->user.loc.col && i < len - 1; i++){
     sAppendN(&sbErr1, " ", 1);
     if (firstErr.s[0] == 0) {
       sAppendN(&sbErr2, " ", 1);
     }
-    if (i == len-2) { i++; break;}
   }
   if (isEsc) {
     sAppendN(&sbErr1, "\033[35m\033[1m^\033[0m", 14);
@@ -233,12 +245,12 @@ static inline void printErrorLineHighlight2(Parser *p, int len) {
 
 static inline void printErrorLineHiglightRegion(Parser *p) {
   char *buf = getLine(eBuf, p->user.loc.line, &eBufLast);
-  if (lastSyntaxErrorLine < p->user.loc.line) lastSyntaxErrorLine++;
   printLineNumberAlone(p);
   int len= strlen(buf);
   printErrorLineHighlight1(p, buf, len);
   printErrorLineHighlight2(p, len);
   R_Free(buf);
+  passErrorLine(p);
 }
 
 
@@ -283,17 +295,20 @@ static inline void updateSyntaxCol(void) {
 static inline void finalizeSyntaxError(void) {
   if (firstErr.s[0] != 0) {
     if(!rx_suppress_syntax_info){
-      if (eBuf[eBufLast] != 0){
-        eBufLast++;
-        Rprintf("\n:%03d: ", lastSyntaxErrorLine);
-        while (eBufLast != 0 && eBuf[eBufLast] != '\n') {
-          eBufLast--;
-        }
-        for (; eBuf[eBufLast] != '\0'; eBufLast++){
-          if (eBuf[eBufLast] == '\n'){
-            Rprintf("\n:%03d: ", ++lastSyntaxErrorLine);
-          } else{
-            Rprintf("%c", eBuf[eBufLast]);
+      /* the source lines from lastSyntaxErrorLine on, which the report has
+         not shown yet */
+      int line = 1;
+      const char *s = eBuf;
+      for (; *s != '\0' && line < lastSyntaxErrorLine; s++) {
+        if (*s == '\n') line++;
+      }
+      if (*s != '\0') {
+        Rprintf("\n:%03d: ", line);
+        for (; *s != '\0'; s++) {
+          if (*s == '\n') {
+            Rprintf("\n:%03d: ", ++line);
+          } else {
+            Rprintf("%c", *s);
           }
         }
       }

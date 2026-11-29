@@ -50,6 +50,15 @@
   covariance block that does not parse is still dropped, and now prints no
   report.
 
+* A syntax-error report with more than one error no longer prints an
+  error's line a second time before the next error, and the source lines
+  after the last error no longer start with an empty line carrying the
+  error's line number.
+
+* A syntax error on a line of one character (such as a lone `+`) now shows
+  its caret.  The report wrote the line's terminating NUL instead, which cut
+  the caret from the report and from the error message.
+
 # nonmem2rx 0.1.12
 
 * IPRED validation now drops subjects without ETAs (like dose-only

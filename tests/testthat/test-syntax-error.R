@@ -186,3 +186,61 @@ test_that("nmlst() drops a covariance block it cannot parse, quietly", {
                fixed = TRUE)
   expect_identical(.out[1], "NONMEM output (.lst) record syntax error:")
 })
+
+test_that("a report shows each source line once, with its own number", {
+  ## the first error's line is not printed again before the second error,
+  ## and the lines after the last error, an empty one included, are numbered
+  ## from the line below it
+  .rep <- .pkReport("CL = THETA(1)\n) V = 1\n) KA = 3\nKE = 4\n\nKM = 5")
+  expect_s3_class(.rep$err, "error")
+  expect_identical(.rep$out, c(
+    "$PK record syntax error:",
+    strrep("=", 80),
+    ":001: CL = THETA(1)",
+    "",
+    "$PK syntax error:",
+    ":002: ) V = 1",
+    "      ^",
+    "",
+    "$PK syntax error:",
+    ":003: ) KA = 3",
+    "      ^",
+    ":004: KE = 4",
+    ":005: ",
+    ":006: KM = 5",
+    strrep("=", 80)
+  ))
+})
+
+test_that("an error on a one-character line keeps its caret", {
+  ## the highlighted character is clamped to the line's last one, so the
+  ## line's terminating NUL never enters the report or the message
+  .rep <- .pkReport("CL = 1\n+")
+  expect_identical(conditionMessage(.rep$err), paste0(
+    "$PK syntax error:\n",
+    "\n:002: +\n      ^\n",
+    "more errors could be listed above"
+  ))
+  expect_identical(.rep$out, c(
+    "$PK record syntax error:",
+    strrep("=", 80),
+    ":001: CL = 1",
+    "",
+    "$PK syntax error:",
+    ":002: +",
+    "      ^",
+    strrep("=", 80)
+  ))
+})
+
+test_that("a translation error report lists the whole record", {
+  .rep <- .pkReport("CL = THETA(1)\nV = COMACT\nKA = 3")
+  expect_identical(conditionMessage(.rep$err),
+                   "'COMACT' NONMEM reserved variable is not translated")
+  expect_identical(utils::tail(.rep$out, 4L), c(
+    ":001: CL = THETA(1)",
+    ":002: V = COMACT",
+    ":003: KA = 3",
+    strrep("=", 80)
+  ))
+})
