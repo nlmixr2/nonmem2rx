@@ -1,34 +1,125 @@
-test_that("a record syntax error keeps its message and caret line", {
-  ## Pins what nonmem2rxSyntaxError() reports.  The header and any echoed
-  ## earlier lines depend on what was parsed before in the session
-  ## (lastSyntaxErrorLine is never reset), so only the message and the last
-  ## four printed lines are compared.  The error is the first token on its
-  ## line: for an error after other tokens on its line, dparser 1.3.1-15
-  ## puts the caret further right than 1.3.1-14 does.
+## Runs one parse with fresh R-side state; returns what it printed and the
+## error it raised (NULL when it raised none).
+.syntaxErrorReport <- function(record, entry, args) {
   .clearNonmem2rx()
-  .Call(`_nonmem2rx_setRecord`, "$PK")
+  .Call(`_nonmem2rx_setRecord`, record)
   .out <- utils::capture.output(
-    .err <- tryCatch(
-      .Call(`_nonmem2rx_trans_abbrev`, ") CL = 1", "$PK", 0L, 0L),
-      error = function(e) e
-    ),
+    .res <- tryCatch(do.call(.Call, c(list(get(entry)), args)),
+                     error = function(e) e),
     type = "output"
   )
-  ## a failed parse leaves the C-level error buffers set; flush them with a
-  ## good parse, as in test-grammar-scaling.R, so later tests are unaffected
   .clearNonmem2rx()
-  try(.Call(`_nonmem2rx_trans_abbrev`, "CL = THETA(1)", "$PK", 0L, 0L),
-      silent = TRUE)
-  .clearNonmem2rx()
-  expect_s3_class(.err, "error")
-  expect_identical(conditionMessage(.err), "$PK syntax error:\n")
-  expect_identical(
-    utils::tail(.out, 4L),
-    c(
-      "$PK syntax error:",
-      ":001: ) CL = 1",
-      "      ^",
-      strrep("=", 80)
-    )
+  list(out = .out, err = if (inherits(.res, "error")) .res)
+}
+
+.pkReport <- function(code) {
+  .syntaxErrorReport("$PK", "_nonmem2rx_trans_abbrev",
+                     list(code, "$PK", 0L, 0L))
+}
+
+## A failed .lst parse stops in an R error from pushList() before
+## finalizeSyntaxError() raises its message, so it leaves the report state
+## (lastSyntaxErrorLine, firstErr) set.
+.lstFailure <- function() {
+  .syntaxErrorReport("NONMEM output (.lst)", "_nonmem2rx_trans_lst",
+                     list("+", TRUE))
+}
+
+## The registered trans_*() entry points, one per grammar.
+.transEntries <- function() {
+  grep("^_nonmem2rx_trans_",
+       names(getDLLRegisteredRoutines("nonmem2rx")$.Call),
+       value = TRUE)
+}
+
+## Each pinned error is the first token on its line.  dparser 1.3.1-15
+## reports an error that follows other tokens on its line at a later column
+## than 1.3.1-14 does, so only these reports are the same with both.
+
+test_that("a record syntax error prints its whole report", {
+  .rep <- .pkReport(") CL = 1")
+  expect_s3_class(.rep$err, "error")
+  expect_identical(conditionMessage(.rep$err), "$PK syntax error:\n")
+  expect_identical(.rep$out, c(
+    "$PK record syntax error:",
+    strrep("=", 80),
+    "",
+    "$PK syntax error:",
+    ":001: ) CL = 1",
+    "      ^",
+    strrep("=", 80)
+  ))
+})
+
+test_that("a failed parse prints the header and earlier lines again", {
+  ## lastSyntaxErrorLine is the source line a report has reached; a parse
+  ## that kept the previous report's value printed no header and fewer lines
+  .code <- "CL = THETA(1)\nV = THETA(2)\n) KA = 3"
+  .first <- .pkReport(.code)
+  .second <- .pkReport(.code)
+  expect_identical(.first$out, c(
+    "$PK record syntax error:",
+    strrep("=", 80),
+    ":001: CL = THETA(1)",
+    ":002: V = THETA(2)",
+    "",
+    "$PK syntax error:",
+    ":003: ) KA = 3",
+    "      ^",
+    strrep("=", 80)
+  ))
+  expect_identical(.second$out, .first$out)
+})
+
+test_that("every grammar's failed parse prints its own header", {
+  ## one failing parse per entry point, each after a report that reached
+  ## line 3, so a missing reset in any of them drops the header
+  .cases <- list(
+    list("$THETA", "_nonmem2rx_trans_theta", list(") 1", 0L)),
+    list("$OMEGA", "_nonmem2rx_trans_omega", list(") 0.1", "eta", 0L)),
+    list("$MODEL", "_nonmem2rx_trans_model", list(") COMP=(CENTRAL)")),
+    list("$INPUT", "_nonmem2rx_trans_input", list(") ID TIME DV")),
+    list("$TABLE", "_nonmem2rx_trans_tab", list(") ID TIME")),
+    list("$SUBROUTINES", "_nonmem2rx_trans_sub", list(") ADVAN2 TRANS2")),
+    list("$DATA", "_nonmem2rx_trans_data", list("data.csv IGNORE=((")),
+    list("$ABBR", "_nonmem2rx_trans_abbrec", list(") REPLACE")),
+    list("$PK", "_nonmem2rx_trans_abbrev", list(") CL = 1", "$PK", 0L, 0L)),
+    ## .lst names its own record
+    list("NONMEM output (.lst)", "_nonmem2rx_trans_lst", list("+", TRUE))
   )
+  expect_setequal(vapply(.cases, `[[`, character(1), 2L), .transEntries())
+  for (.case in .cases) {
+    .pkReport("CL = THETA(1)\nV = THETA(2)\n) KA = 3")
+    .rep <- do.call(.syntaxErrorReport, .case)
+    expect_identical(
+      .rep$out[1:2],
+      c(paste(.case[[1]], "record syntax error:"), strrep("=", 80)),
+      info = .case[[2]]
+    )
+  }
+})
+
+test_that("a good parse after a failed .lst parse raises nothing", {
+  ## one minimal record per entry point; firstErr still held the .lst
+  ## message, so the next parse raised it even when it had no error
+  .cases <- list(
+    list("$THETA", "_nonmem2rx_trans_theta", list("1", 0L)),
+    list("$OMEGA", "_nonmem2rx_trans_omega", list("0.1", "eta", 0L)),
+    list("$MODEL", "_nonmem2rx_trans_model", list("COMP=(CENTRAL)")),
+    list("$INPUT", "_nonmem2rx_trans_input", list("ID TIME DV")),
+    list("$TABLE", "_nonmem2rx_trans_tab", list("ID TIME")),
+    list("$SUBROUTINES", "_nonmem2rx_trans_sub", list("ADVAN2 TRANS2")),
+    list("$DATA", "_nonmem2rx_trans_data", list("data.csv")),
+    list("$ABBR", "_nonmem2rx_trans_abbrec", list("")),
+    list("$PK", "_nonmem2rx_trans_abbrev", list("CL = 1", "$PK", 0L, 0L)),
+    list("NONMEM output (.lst)", "_nonmem2rx_trans_lst",
+         list("+     3.0000E+00  4.0000E+00", TRUE))
+  )
+  expect_setequal(vapply(.cases, `[[`, character(1), 2L), .transEntries())
+  for (.case in .cases) {
+    expect_s3_class(.lstFailure()$err, "error")
+    .rep <- do.call(.syntaxErrorReport, .case)
+    expect_null(.rep$err, info = .case[[2]])
+    expect_identical(.rep$out, character(0), info = .case[[2]])
+  }
 })

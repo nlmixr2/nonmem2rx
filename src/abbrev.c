@@ -1389,6 +1389,8 @@ void trans_abbrev(const char* parse){
   gBufFree=0;
   eBuf = gBuf;
   eBufLast = 0;
+  lastSyntaxErrorLine = 0;
+  sClear(&firstErr);
   errP = curP;
   /* TODO(long-term): switch to udparse() once dparser-R ships that symbol
    * to CRAN.  udparse() accepts an unsigned int for buf_len, eliminating

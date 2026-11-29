@@ -28,12 +28,17 @@
 sbuf sbErr1;
 sbuf sbErr2;
 sbuf sbTransErr;
+// The current parse's first error, for finalizeSyntaxError() to raise.  Every
+// trans_*() parse clears it, so an error that a parse stopped before raising
+// is not raised by the next one.
 sbuf firstErr;
 char *eBuf;
 int eBufFree=0;
 int eBufLast=0;
 int syntaxErrorExtra = 0;
 int isEsc=0;
+// Source line the current syntax-error report has reached; 0 means no report
+// yet, so the next error prints the header.  Every trans_*() parse resets it.
 int lastSyntaxErrorLine=0;
 extern const char *lastStr;
 extern int lastStrLoc;
@@ -321,6 +326,8 @@ void trans_abbrec(const char* parse){
   eBuf = gBuf;
   errP = curP;
   eBufLast = 0;
+  lastSyntaxErrorLine = 0;
+  sClear(&firstErr);
   gBufFree=0;
   /* TODO(long-term): switch to udparse() once dparser-R ships that symbol
    * to CRAN.  udparse() accepts an unsigned int for buf_len, eliminating
@@ -336,7 +343,6 @@ void trans_abbrec(const char* parse){
 
 SEXP _nonmem2rx_trans_abbrec(SEXP in) {
   sClear(&curLine);
-  sClear(&firstErr);
   trans_abbrec(R_CHAR(STRING_ELT(in, 0)));
   parseFree(0);
   return R_NilValue;
