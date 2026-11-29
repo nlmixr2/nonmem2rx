@@ -360,6 +360,11 @@ void trans_theta(const char* parse){
 SEXP nonmem2rxPushObservedMaxTheta(int a);
 SEXP _nonmem2rx_trans_theta(SEXP in, SEXP unintFix) {
   nonmem2rx_unintFix =  INTEGER(unintFix)[0];
+  // a parse stopped by an R error in its walk keeps its NAMES() count, and
+  // its label and comment may point into the freed rc_dup_str() pool
+  nonmem2rx_names_nargs = 0;
+  curLabel = NULL;
+  curComment = NULL;
   trans_theta(R_CHAR(STRING_ELT(in, 0)));
   nonmem2rxPushObservedMaxTheta(nonmem2rx_thetanum);
   if (nonmem2rx_names_nargs) {
