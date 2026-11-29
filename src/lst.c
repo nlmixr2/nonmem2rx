@@ -171,11 +171,13 @@ void trans_lst(const char* parse){
   } else {
     wprint_parsetree_lst(parser_tables_nonmem2rxLst, _pn, 0, wprint_node_lst, NULL);
   }
+  // raise a syntax error before pushList() hands R the list the walk never
+  // built
+  finalizeSyntaxError();
   if (lstType != 0) {
     sExchangeParen(&curLine);
     pushList();
   }
-  finalizeSyntaxError();
 }
 
 void nonmem2rxSetRecord(const char *rec);

@@ -43,6 +43,13 @@
   it held only "<record> syntax error:", because the header written to the
   message first kept the highlight out.
 
+* A syntax error in `.lst` output now raises its syntax-error report.
+  Before, the parse went on to hand R the estimates it had not read, and
+  failed with an R parse error ("unexpected end of input") instead, leaving
+  the report unfinished.  With `strictLst = FALSE`, the default, a
+  covariance block that does not parse is still dropped, and now prints no
+  report.
+
 # nonmem2rx 0.1.12
 
 * IPRED validation now drops subjects without ETAs (like dose-only

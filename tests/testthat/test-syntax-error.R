@@ -17,9 +17,7 @@
                      list(code, "$PK", 0L, 0L))
 }
 
-## A failed .lst parse stops in an R error from pushList() before
-## finalizeSyntaxError() raises its message, so it leaves the report state
-## (lastSyntaxErrorLine, firstErr) set.
+## A .lst parse that fails with a syntax error.
 .lstFailure <- function() {
   .syntaxErrorReport("NONMEM output (.lst)", "_nonmem2rx_trans_lst",
                      list("+", TRUE))
@@ -122,8 +120,8 @@ test_that("every grammar's failed parse prints its own header", {
 })
 
 test_that("a good parse after a failed .lst parse raises nothing", {
-  ## one minimal record per entry point; firstErr still held the .lst
-  ## message, so the next parse raised it even when it had no error
+  ## one minimal record per entry point, each after a failed .lst parse,
+  ## whose error must not be raised again by the next parse
   .cases <- list(
     list("$THETA", "_nonmem2rx_trans_theta", list("1", 0L)),
     list("$OMEGA", "_nonmem2rx_trans_omega", list("0.1", "eta", 0L)),
@@ -144,4 +142,47 @@ test_that("a good parse after a failed .lst parse raises nothing", {
     expect_null(.rep$err, info = .case[[2]])
     expect_identical(.rep$out, character(0), info = .case[[2]])
   }
+})
+
+test_that("a .lst syntax error raises its own report", {
+  ## the report is raised before pushList(), which cannot read the list a
+  ## failed parse never built
+  .rep <- .syntaxErrorReport("NONMEM output (.lst)", "_nonmem2rx_trans_lst",
+                             list(") 1.0", TRUE))
+  expect_identical(conditionMessage(.rep$err), paste0(
+    "NONMEM output (.lst) syntax error:\n",
+    "\n:001: ) 1.0\n      ^\n",
+    "more errors could be listed above"
+  ))
+  expect_identical(.rep$out, c(
+    "NONMEM output (.lst) record syntax error:",
+    strrep("=", 80),
+    "",
+    "NONMEM output (.lst) syntax error:",
+    ":001: ) 1.0",
+    "      ^",
+    strrep("=", 80)
+  ))
+})
+
+test_that("nmlst() drops a covariance block it cannot parse, quietly", {
+  ## strictLst = FALSE drops the block without its report; strict mode
+  ## raises the report
+  .res <- system.file("mods/cpt/runODE032.res", package = "nonmem2rx")
+  expect_false(is.null(nmlst(.res)$cov))
+  .lst <- readLines(.res)
+  .i <- which(.lst == "+        8.88E-04")
+  expect_length(.i, 1L)
+  .lst[.i] <- ")        8.88E-04"
+  .file <- withr::local_tempfile(fileext = ".res")
+  writeLines(.lst, .file)
+  .out <- utils::capture.output(.quiet <- nmlst(.file, strictLst = FALSE))
+  expect_identical(.out, character(0))
+  expect_null(.quiet$cov)
+  .out <- utils::capture.output(
+    .err <- tryCatch(nmlst(.file, strictLst = TRUE), error = function(e) e)
+  )
+  expect_match(conditionMessage(.err), "NONMEM output (.lst) syntax error:",
+               fixed = TRUE)
+  expect_identical(.out[1], "NONMEM output (.lst) record syntax error:")
 })
