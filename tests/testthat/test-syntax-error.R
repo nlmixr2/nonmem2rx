@@ -145,8 +145,8 @@ test_that("a good parse after a failed .lst parse raises nothing", {
 })
 
 test_that("a .lst syntax error raises its own report", {
-  ## trans_lst() went on to pushList() first, which raised an R parse error
-  ## on the list the walk never built
+  ## the report is raised before pushList(), which cannot read the list a
+  ## failed parse never built
   .rep <- .syntaxErrorReport("NONMEM output (.lst)", "_nonmem2rx_trans_lst",
                              list(") 1.0", TRUE))
   expect_identical(conditionMessage(.rep$err), paste0(
@@ -163,4 +163,26 @@ test_that("a .lst syntax error raises its own report", {
     "      ^",
     strrep("=", 80)
   ))
+})
+
+test_that("nmlst() drops a covariance block it cannot parse, quietly", {
+  ## strictLst = FALSE drops the block without its report; strict mode
+  ## raises the report
+  .res <- system.file("mods/cpt/runODE032.res", package = "nonmem2rx")
+  expect_false(is.null(nmlst(.res)$cov))
+  .lst <- readLines(.res)
+  .i <- which(.lst == "+        8.88E-04")
+  expect_length(.i, 1L)
+  .lst[.i] <- ")        8.88E-04"
+  .file <- withr::local_tempfile(fileext = ".res")
+  writeLines(.lst, .file)
+  .out <- utils::capture.output(.quiet <- nmlst(.file, strictLst = FALSE))
+  expect_identical(.out, character(0))
+  expect_null(.quiet$cov)
+  .out <- utils::capture.output(
+    .err <- tryCatch(nmlst(.file, strictLst = TRUE), error = function(e) e)
+  )
+  expect_match(conditionMessage(.err), "NONMEM output (.lst) syntax error:",
+               fixed = TRUE)
+  expect_identical(.out[1], "NONMEM output (.lst) record syntax error:")
 })

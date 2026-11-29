@@ -467,7 +467,11 @@ nmlst <- function(file, strictLst=FALSE) {
     if (.nmlst$strictLst) {
       .Call(`_nonmem2rx_trans_lst`, .cov, TRUE)
     } else {
-      try(.Call(`_nonmem2rx_trans_lst`, .cov, TRUE), silent=TRUE)
+      ## a covariance block the grammar rejects is dropped; its syntax-error
+      ## report would explain an error nobody sees
+      utils::capture.output(
+        try(.Call(`_nonmem2rx_trans_lst`, .cov, TRUE), silent=TRUE)
+      )
     }
   }
 
