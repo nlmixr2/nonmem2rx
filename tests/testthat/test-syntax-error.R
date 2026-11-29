@@ -244,11 +244,15 @@ test_that("an error on a one-character line keeps its caret", {
   ))
 })
 
-test_that("a translation error report lists the whole record", {
+test_that("a translation error report has its header and the whole record", {
   .rep <- .pkReport("CL = THETA(1)\nV = COMACT\nKA = 3")
   expect_identical(conditionMessage(.rep$err),
                    "'COMACT' NONMEM reserved variable is not translated")
-  expect_identical(utils::tail(.rep$out, 4L), c(
+  expect_identical(.rep$out, c(
+    "$PK record syntax error:",
+    strrep("=", 80),
+    ":ERR: 'COMACT' NONMEM reserved variable is not translated:",
+    "",
     ":001: CL = THETA(1)",
     ":002: V = COMACT",
     ":003: KA = 3",

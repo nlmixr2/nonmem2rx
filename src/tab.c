@@ -160,6 +160,7 @@ void trans_tab(const char* parse){
   eBufLast = 0;
   lastSyntaxErrorLine = 0;
   sClear(&firstErr);
+  lastStr = NULL;
   errP = curP;
 
   /* TODO(long-term): switch to udparse() once dparser-R ships that symbol
