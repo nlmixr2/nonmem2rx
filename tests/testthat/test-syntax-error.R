@@ -39,7 +39,11 @@
 test_that("a record syntax error prints its whole report", {
   .rep <- .pkReport(") CL = 1")
   expect_s3_class(.rep$err, "error")
-  expect_identical(conditionMessage(.rep$err), "$PK syntax error:\n")
+  expect_identical(conditionMessage(.rep$err), paste0(
+    "$PK syntax error:\n",
+    "\n:001: ) CL = 1\n      ^\n",
+    "more errors could be listed above"
+  ))
   expect_identical(.rep$out, c(
     "$PK record syntax error:",
     strrep("=", 80),
@@ -68,7 +72,25 @@ test_that("a failed parse prints the header and earlier lines again", {
     "      ^",
     strrep("=", 80)
   ))
+  expect_identical(conditionMessage(.first$err), paste0(
+    "$PK syntax error:\n",
+    "\n:003: ) KA = 3\n      ^\n",
+    "more errors could be listed above"
+  ))
   expect_identical(.second$out, .first$out)
+  expect_identical(conditionMessage(.second$err), conditionMessage(.first$err))
+})
+
+test_that("the error message carries the first syntax error's highlight", {
+  ## both errors are reported, and the message carries only the first one's
+  ## highlight
+  .rep <- .pkReport("CL = THETA(1)\n) V = 1\n) KA = 3")
+  expect_identical(sum(trimws(.rep$out) == "^"), 2L)
+  expect_identical(conditionMessage(.rep$err), paste0(
+    "$PK syntax error:\n",
+    "\n:002: ) V = 1\n      ^\n",
+    "more errors could be listed above"
+  ))
 })
 
 test_that("every grammar's failed parse prints its own header", {
