@@ -1,5 +1,20 @@
+## Skips when vdiffr (a Suggests) is missing.  The plot snapshots are
+## announced first, because testthat deletes the snapshot files of a test
+## that does not take them, whether it skips or an if() leaves them out.
+.skipWithoutVdiffr <- function(snaps) {
+  for (.snap in snaps) {
+    testthat::announce_snapshot_file(name = paste0(.snap, ".svg"))
+  }
+  skip_if_not_installed("vdiffr")
+}
+
 test_that("plot tests", {
   skip_on_cran()
+  .skipWithoutVdiffr(c("first-plot", "second-plot", "second-plot-logxy",
+                       "second-plot-gg", "second-plot-gg-logxy",
+                       "first-pred-plot", "second-pred-plot",
+                       "second-pred-plot-logxy", "second-pred-plot-gg",
+                       "second-pred-plot-gg-logxy"))
   mod <- suppressMessages(suppressWarnings(nonmem2rx(system.file("mods/cpt/runODE032.ctl", package="nonmem2rx"), lst=".res", save=FALSE)))
 
   expect_error(autoplot(mod), NA)
@@ -49,6 +64,7 @@ test_that("plot tests", {
 
 test_that("multiple endpoint plots (#171)", {
   skip_on_cran()
+  .skipWithoutVdiffr(c("multiple-endpoint-plot", "multiple-endpoint-page-plot"))
   mod <- suppressMessages(suppressWarnings(nonmem2rx(system.file("mods/cpt/runODE032.ctl", package="nonmem2rx"), lst=".res", save=FALSE)))
   mod <- rxode2::rxUiDecompress(mod)
   # the endpoint does not change the model; this only exercises the
